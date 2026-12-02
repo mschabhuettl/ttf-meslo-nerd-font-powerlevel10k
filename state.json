@@ -1,7 +1,7 @@
 {
   "aur": {
-    "since": "2026-12-02",
-    "status": "not yet cross-checked"
+    "status": "cross-checked",
+    "version": "2.3.3-1"
   },
   "fonts": {
     "MesloLGS-NF-Bold-Italic.ttf": "56b4131adecec052c4b324efb818dd326d586dbc316fc68f98f1cae2eb8d1220",

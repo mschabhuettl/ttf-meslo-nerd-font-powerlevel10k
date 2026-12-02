@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Fonts, spec and recorded state agree
+        run: python3 scripts/watch.py verify
+
+      - name: Build in Fedora, rpmlint, install in a clean container, fc-list
+        run: make check

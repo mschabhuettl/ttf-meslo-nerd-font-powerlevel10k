@@ -1,0 +1,105 @@
+name: Upstream watch
+
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: write
+  issues: write
+
+concurrency: watch
+
+env:
+  GIT_AUTHOR_NAME: Matthias Schabhüttl
+  GIT_AUTHOR_EMAIL: 63157170+mschabhuettl@users.noreply.github.com
+  GIT_COMMITTER_NAME: Matthias Schabhüttl
+  GIT_COMMITTER_EMAIL: 63157170+mschabhuettl@users.noreply.github.com
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    outputs:
+      result: ${{ steps.check.outputs.result }}
+      tag: ${{ steps.check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+
+      # GitHub disables scheduled workflows in public repositories after 60 days without
+      # repository activity. Enabling the workflow through the API keeps the schedule alive.
+      - name: Keep the schedule enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/$GITHUB_REPOSITORY/actions/workflows/watch.yml/enable"
+
+      - name: Check upstream and cross-check the AUR
+        id: check
+        run: python3 scripts/watch.py check --issue-file "$RUNNER_TEMP/issue.md"
+
+      - name: Open an issue
+        if: steps.check.outputs.issue == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ steps.check.outputs.issue_title }}
+        run: |
+          open=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq length)
+          if [ "$open" = 0 ]; then
+            gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/issue.md"
+          else
+            echo "An issue is already open"
+          fi
+
+      - name: Test the updated package
+        if: steps.check.outputs.result == 'release'
+        run: |
+          python3 -m unittest discover -s tests -v
+          python3 scripts/watch.py verify
+          make check
+
+      - name: Commit, tag and push
+        if: steps.check.outputs.result == 'release' || steps.check.outputs.result == 'state-only'
+        env:
+          RESULT: ${{ steps.check.outputs.result }}
+          TAG: ${{ steps.check.outputs.tag }}
+        run: |
+          git add state.json ttf-meslo-nerd-font-powerlevel10k.spec fonts
+          if [ "$RESULT" = release ]; then
+            git commit -m "Update to MesloLGS NF ${TAG#v}"
+            git tag "$TAG"
+            git push --atomic origin HEAD:main "$TAG"
+          else
+            git commit -m "Record upstream and AUR cross-check state"
+            git push origin HEAD:main
+          fi
+
+  copr:
+    needs: watch
+    if: needs.watch.outputs.result == 'release'
+    uses: ./.github/workflows/copr.yml
+    with:
+      ref: ${{ needs.watch.outputs.tag }}
+    secrets:
+      COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
+
+  report:
+    needs: [watch, copr]
+    if: always() && needs.watch.outputs.result == 'release' && needs.copr.result != 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open an issue for the failed release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.watch.outputs.tag }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Watch: release $TAG failed"
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq length)
+          if [ "$open" = 0 ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "The watch adopted $TAG, but testing, pushing, the COPR build or the install test failed: $RUN_URL. If $TAG is already tagged, rerun the COPR build workflow with ref $TAG once the cause is fixed; otherwise the next run tries again."
+          else
+            echo "An issue is already open"
+          fi
