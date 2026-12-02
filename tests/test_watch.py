@@ -117,7 +117,8 @@ class Scenarios(unittest.TestCase):
 class Parsing(unittest.TestCase):
     def test_version_of_the_shipped_fonts(self):
         for name in watch.FONTS.values():
-            self.assertEqual(watch.nerd_fonts_version(watch.read(world.REPO, "fonts/" + name, "rb")), "2.3.3")
+            self.assertEqual(watch.nerd_fonts_version(watch.read(world.REPO, "fonts/" + name, "rb")),
+                             json.loads(watch.read(world.REPO, watch.STATE))["version"])
 
     def test_current_aur_pkgbuild(self):
         new = watch.map_pkgbuild(watch.read(HERE, "fixtures/PKGBUILD"))

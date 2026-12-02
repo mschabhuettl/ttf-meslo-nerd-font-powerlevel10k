@@ -123,7 +123,7 @@ def map_pkgbuild(text):
             raise Unmappable("%s is missing" % name)
     if not isinstance(v["_commit"], str) or not re.fullmatch(r"[0-9a-f]{40}", v["_commit"]):
         raise Unmappable("_commit is not a full commit hash: %r" % (v["_commit"],))
-    if not isinstance(v["pkgver"], str):
+    if not isinstance(v["pkgver"], str) or not isinstance(v.get("pkgname", PKGNAME), str):
         raise Unmappable("pkgver is not a single value")
     sources, sums = v["source"], v["sha256sums"]
     if not isinstance(sources, list) or not isinstance(sums, list) or len(sources) != len(sums):
@@ -271,8 +271,12 @@ def issue(title, detail, state):
 def check(src, root, today):
     """Decide what to do. Returns an Outcome holding the files to write; writes nothing itself."""
     state = json.loads(read(root, STATE))
-    head = src.head()
     out = Outcome()
+    try:
+        head = src.head()
+    except Unmappable as e:
+        out.result, out.issue = "blocked", issue("Watch: upstream change cannot be released", str(e), state)
+        return out
 
     if head["commit"] == state["upstream"]["commit"]:
         status, detail, aur_version = cross_check(src, state["upstream"]["commit"], state["fonts"], state["version"])
@@ -290,7 +294,14 @@ def check(src, root, today):
                                   "Not cross-checked since %s. Latest result: %s" % (since, detail), state)
         return out
 
-    files = {name: src.fetch(head["commit"], name) for name in FONTS}
+    try:
+        files = {name: src.fetch(head["commit"], name) for name in FONTS}
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+        detail = "Upstream commit %s (%s): a font is missing (%s)" % (head["commit"], head["message"], e.url)
+        out.result, out.issue = "blocked", issue("Watch: upstream change cannot be released", detail, state)
+        return out
     sums = {FONTS[name]: sha256(data) for name, data in files.items()}
     if sums == state["fonts"]:
         state["upstream"] = head

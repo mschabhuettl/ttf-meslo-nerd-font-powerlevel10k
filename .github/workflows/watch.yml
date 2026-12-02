@@ -38,6 +38,8 @@ jobs:
 
       - name: Check upstream and cross-check the AUR
         id: check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/watch.py check --issue-file "$RUNNER_TEMP/issue.md"
 
       - name: Open an issue
