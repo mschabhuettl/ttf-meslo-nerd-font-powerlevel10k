@@ -1,0 +1,19 @@
+{
+  "aur": {
+    "since": "2026-12-02",
+    "status": "not yet cross-checked"
+  },
+  "fonts": {
+    "MesloLGS-NF-Bold-Italic.ttf": "56b4131adecec052c4b324efb818dd326d586dbc316fc68f98f1cae2eb8d1220",
+    "MesloLGS-NF-Bold.ttf": "b6c0199cf7c7483c8343ea020658925e6de0aeb318b89908152fcb4d19226003",
+    "MesloLGS-NF-Italic.ttf": "6f357bcbe2597704e157a915625928bca38364a89c22a4ac36e7a116dcd392ef",
+    "MesloLGS-NF-Regular.ttf": "d97946186e97f8d7c0139e8983abf40a1d2d086924f2c5dbf1c29bd8f2c6e57d"
+  },
+  "release": 1,
+  "upstream": {
+    "commit": "145eb9fbc2f42ee408dacd9b22d8e6e0e553f83d",
+    "date": "2023-04-03T12:00:09Z",
+    "message": "update MesloLGS NF to v2.3.3"
+  },
+  "version": "2.3.3"
+}
